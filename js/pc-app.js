@@ -4,6 +4,22 @@
   const todayIdx = Math.min(Math.max(new Date().getDay() - 1, 0), 4);
 
   let activeShortcutCat = 'all';
+  let shortcutKeyword = '';
+  let shortcutsExpanded = false;
+  let navMoreOpen = false;
+  const HOME_NOTICES = [
+    { title: '关于公开课电教设备测试的通知', author: '张豪成', date: '2026-12-10', attach: false },
+    { title: '关于办公楼网络理线断网的通知', author: '张豪成', date: '2026-12-02', attach: false },
+    { title: '党费交纳通知', author: '卢小飞', date: '2026-12-02', attach: false },
+    { title: '职称电子证书下载', author: '叶书林', date: '2026-12-01', attach: true },
+    { title: '勿移讲台讲桌，保障信息线路安全', author: '张豪成', date: '2026-11-24', attach: false },
+  ];
+  const SHORTCUT_TONE = {
+    platform: 'is-tone-blue',
+    apply: 'is-tone-teal',
+    approve: 'is-tone-amber',
+    daily: 'is-tone-amber',
+  };
   const manualFilter = {
     role: 'all',
     format: 'all',
@@ -68,28 +84,46 @@
 
   function headerHtml(active) {
     const user = DY.USER.admin;
+    const primaryNavs = DY.PC_NAV.slice(0, 7);
+    const extraNavs = DY.PC_NAV.slice(7);
+    const extraActive = extraNavs.some(item => item.key === active);
     return `<header class="dy-header">
-      <a class="dy-brand" href="#/home">
-        <img src="assets/seal.svg" alt="${esc(DY.SCHOOL.short)}">
-        <div class="dy-brand-text">
-          <strong>${esc(DY.SCHOOL.name)}</strong>
-          <span>${esc(DY.SCHOOL.nameEn)}</span>
-        </div>
-      </a>
-      <nav class="dy-nav" aria-label="主导航">
-        ${DY.PC_NAV.map(item => `
-          <a href="${esc(item.path)}" class="${item.key === active ? 'is-active' : ''}">${esc(item.label)}</a>
-        `).join('')}
-      </nav>
-      <div class="dy-header-right">
-        <a class="dy-header-manual ${active === 'manuals' ? 'is-active' : ''}" href="#/manuals" title="查看各栏目与各权限操作手册">
-          <span class="dy-header-manual-ico" aria-hidden="true">${DY.ICONS.book}</span>
-          <span>操作手册</span>
+      <div class="dy-header-inner">
+        <a class="dy-brand" href="#/home">
+          <img src="assets/seal-circle.png" alt="${esc(DY.SCHOOL.short)}">
+          <div class="dy-brand-text">
+            <strong>${esc(DY.SCHOOL.name)}</strong>
+            <span>${esc(DY.SCHOOL.nameEn)}</span>
+          </div>
         </a>
-        <a class="dy-header-link" href="${esc(DY.SCHOOL.websiteUrl)}" title="本期不可点">${esc(DY.SCHOOL.websiteLabel)}</a>
-        <div class="dy-user">
-          <span class="dy-user-avatar">${esc(user.avatar)}</span>
-          <span>${esc(user.name)}</span>
+        <nav class="dy-nav" aria-label="主导航">
+          ${primaryNavs.map(item => `
+            <a href="${esc(item.path)}" class="${item.key === active ? 'is-active' : ''}">${esc(item.label)}</a>
+          `).join('')}
+          ${extraNavs.length ? `
+            <div class="dy-nav-more ${navMoreOpen ? 'is-open' : ''}">
+              <button type="button" class="dy-nav-more-btn ${extraActive ? 'is-active' : ''}" data-action="toggleNavMore" aria-expanded="${navMoreOpen}">
+                更多 &#9662;
+              </button>
+              <div class="dy-nav-more-menu">
+                ${extraNavs.map(item => `
+                  <a href="${esc(item.path)}" class="${item.key === active ? 'is-active' : ''}">${esc(item.label)}</a>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </nav>
+        <div class="dy-header-right">
+          <a class="dy-header-manual ${active === 'manuals' ? 'is-active' : ''}" href="#/manuals" title="查看各栏目与各权限操作手册">
+            <span class="dy-header-manual-ico" aria-hidden="true">${DY.ICONS.book}</span>
+            <span>操作手册</span>
+          </a>
+          <a class="dy-header-link" href="${esc(DY.SCHOOL.websiteUrl)}" title="本期不可点">${esc(DY.SCHOOL.websiteLabel)}</a>
+          <span class="dy-header-sep" aria-hidden="true"></span>
+          <div class="dy-user">
+            <span class="dy-user-avatar">${esc(user.avatar)}</span>
+            <span>${esc(user.name)}</span>
+          </div>
         </div>
       </div>
     </header>`;
@@ -103,83 +137,111 @@
     </div>`;
   }
 
-  function shortcutsInnerHtml() {
+  function shortcutTabsHtml() {
     const cats = DY.SHORTCUT_CATEGORIES || [];
-    const items = activeShortcutCat === 'all'
-      ? DY.PC_SHORTCUTS
-      : DY.PC_SHORTCUTS.filter(item => item.category === activeShortcutCat);
+    return cats.map(cat => {
+      const count = cat.key === 'all'
+        ? DY.PC_SHORTCUTS.length
+        : DY.PC_SHORTCUTS.filter(i => i.category === cat.key).length;
+      const active = cat.key === activeShortcutCat;
+      return `<button type="button" role="tab" aria-selected="${active}" class="dy-cat-tab ${active ? 'is-active' : ''}" data-shortcut-cat="${esc(cat.key)}">
+        <span>${esc(cat.label)}</span>
+        <span class="dy-cat-count">${count}</span>
+      </button>`;
+    }).join('');
+  }
 
-    const tabsHtml = `<div class="dy-cat-tabs" role="tablist" aria-label="常用入口分类" data-shortcut-tabs>
-      ${cats.map(cat => {
-        const count = cat.key === 'all'
-          ? DY.PC_SHORTCUTS.length
-          : DY.PC_SHORTCUTS.filter(i => i.category === cat.key).length;
-        const active = cat.key === activeShortcutCat;
-        return `<button type="button" role="tab" aria-selected="${active}" class="dy-cat-tab ${active ? 'is-active' : ''}" data-shortcut-cat="${esc(cat.key)}">
-          <span>${esc(cat.label)}</span>
-          <span class="dy-cat-count">${count}</span>
-        </button>`;
-      }).join('')}
-    </div>`;
+  function shortcutGridHtml() {
+    const kw = shortcutKeyword.trim().toLowerCase();
+    const list = DY.PC_SHORTCUTS.filter(item => {
+      if (activeShortcutCat !== 'all' && item.category !== activeShortcutCat) return false;
+      if (kw && !item.title.toLowerCase().includes(kw)) return false;
+      return true;
+    });
 
-    const gridHtml = `<div class="dy-shortcuts">
-      ${items.map(item => item.href ? `
+    if (!list.length) {
+      return '<div class="dy-shortcuts-empty">未找到匹配的入口</div>';
+    }
+
+    const limit = 15;
+    const needFold = list.length > limit && !kw;
+    const visible = needFold && !shortcutsExpanded ? list.slice(0, limit) : list;
+
+    const cards = visible.map(item => {
+      const tone = SHORTCUT_TONE[item.category] || 'is-tone-blue';
+      const svg = DY.ICONS[item.icon] || DY.ICONS.grid;
+      const ico = `<span class="dy-ico ${tone}" aria-hidden="true">${svg}</span>`;
+      return item.href ? `
         <a class="dy-shortcut is-link" href="${esc(item.href)}" data-hub-link>
-          ${DY.iconDisc(item.icon, item.color)}
+          ${ico}
           <strong>${esc(item.title)}</strong>
         </a>
       ` : `
-        <div class="dy-shortcut" title="本期不可点">
-          ${DY.iconDisc(item.icon, item.color)}
+        <div class="dy-shortcut" title="${esc(item.title)}">
+          ${ico}
           <strong>${esc(item.title)}</strong>
         </div>
-      `).join('')}
-    </div>`;
+      `;
+    }).join('');
 
-    return `${tabsHtml}${gridHtml}`;
+    const foldBtn = needFold ? `
+      <div class="dy-shortcuts-expand">
+        <button type="button" class="dy-expand-btn" data-action="toggleShortcutsExpand">
+          ${shortcutsExpanded ? '收起部分入口 ▲' : `展开其余 ${list.length - limit} 项入口 ▼`}
+        </button>
+      </div>
+    ` : '';
+
+    return `<div class="dy-shortcuts">${cards}</div>${foldBtn}`;
+  }
+
+  function refreshShortcutsView() {
+    const tabs = document.querySelector('[data-shortcut-tabs]');
+    if (tabs) tabs.innerHTML = shortcutTabsHtml();
+    const grid = document.querySelector('[data-shortcuts-grid]');
+    if (grid) grid.innerHTML = shortcutGridHtml();
   }
 
   function pageHome() {
     const todayLabel = WEEKDAYS[todayIdx];
+    const clipSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
     return `<div class="dy-page">
       <div class="dy-dash">
         <aside>
           <section class="dy-card">
-            <div class="dy-card-head">个人工作台</div>
+            <div class="dy-card-head"><span class="dy-card-title"><span class="dy-card-bar"></span>个人工作台</span></div>
             <div class="dy-card-body">
               <div class="dy-profile">
                 <div class="dy-profile-avatar">${esc(DY.USER.admin.name.slice(0, 1))}</div>
                 <div>
                   <h3>${esc(DY.USER.admin.name)}</h3>
-                  <p>${esc(DY.SCHOOL.name)}</p>
+                  <span class="dy-profile-role">${esc(DY.USER.admin.role)}</span>
                 </div>
               </div>
               <div class="dy-att-title">本月考勤</div>
               <div class="dy-att-row">
-                <div><strong>0</strong><span>正常</span></div>
-                <div><strong>0</strong><span>请假</span></div>
-                <div><strong>0</strong><span>外出</span></div>
+                <div class="is-ok"><strong>0</strong><span>正常</span></div>
+                <div class="is-leave"><strong>0</strong><span>请假</span></div>
+                <div class="is-out"><strong>0</strong><span>外出</span></div>
               </div>
+              <a class="dy-todo-entry" href="#/office/venue/today">
+                <span class="dy-todo-entry-left">
+                  <span>待办事项</span>
+                  <span class="dy-todo-count">0</span>
+                </span>
+                <span class="dy-todo-arrow">查看 &rsaquo;</span>
+              </a>
             </div>
           </section>
           <section class="dy-card">
-            <div class="dy-card-head">
-              <span>待办事项</span>
-              <a href="#/office/venue/today">更多</a>
-            </div>
-            <div class="dy-card-body">
-              <div class="dy-todo-empty">暂无待办</div>
-            </div>
-          </section>
-          <section class="dy-card">
-            <div class="dy-card-head">今日课表</div>
+            <div class="dy-card-head"><span class="dy-card-title"><span class="dy-card-bar"></span>今日课表</span></div>
             <div class="dy-card-body">
               <div class="dy-tabs" data-schedule-tabs>
                 ${WEEKDAYS.map((d, i) => `
                   <button type="button" class="${i === todayIdx ? 'is-active' : ''}" data-day="${i}">${esc(d)}</button>
                 `).join('')}
               </div>
-              <div class="dy-schedule-empty" data-schedule-body>今日（${esc(todayLabel)}）暂无课表数据</div>
+              <div class="dy-schedule-empty" data-schedule-body>${esc(todayLabel)}暂无排课</div>
             </div>
           </section>
         </aside>
@@ -189,13 +251,22 @@
             <img src="assets/motto-banner.jpg" alt="${esc(DY.SCHOOL.motto)}：校训校风教风学风">
           </div>
           <section class="dy-card">
-            <div class="dy-card-head">常用入口</div>
-            <div class="dy-card-body" data-shortcuts-wrap>
-              ${shortcutsInnerHtml()}
+            <div class="dy-card-head"><span class="dy-card-title"><span class="dy-card-bar"></span>常用入口</span></div>
+            <div class="dy-card-body">
+              <div class="dy-shortcut-bar">
+                <div class="dy-cat-tabs" role="tablist" aria-label="常用入口分类" data-shortcut-tabs>
+                  ${shortcutTabsHtml()}
+                </div>
+                <div class="dy-shortcut-search">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                  <input type="search" value="${esc(shortcutKeyword)}" placeholder="快速查找入口..." data-shortcut-search aria-label="快速查找常用入口">
+                </div>
+              </div>
+              <div data-shortcuts-grid>${shortcutGridHtml()}</div>
             </div>
           </section>
           <section class="dy-card">
-            <div class="dy-card-head">文明班级评比</div>
+            <div class="dy-card-head"><span class="dy-card-title"><span class="dy-card-bar"></span>文明班级评比</span></div>
             <div class="dy-card-body">
               <div class="dy-filter">
                 <input type="date" value="2026-10-28" aria-label="日期">
@@ -225,11 +296,24 @@
         <aside>
           <section class="dy-card">
             <div class="dy-card-head">
-              <span>通知公告</span>
-              <a href="#/family/notice/inbox">更多</a>
+              <span class="dy-card-title"><span class="dy-card-bar"></span>通知公告</span>
+              <a href="#/family/notice/inbox">更多 &rsaquo;</a>
             </div>
             <div class="dy-card-body">
-              <div class="dy-notice-empty">暂无通知</div>
+              <div class="dy-notice-list">
+                ${HOME_NOTICES.map(n => `
+                  <a class="dy-notice-item" href="#/family/notice/inbox">
+                    <div class="dy-notice-top">
+                      <span class="dy-notice-tag">已读</span>
+                      <span class="dy-notice-title">${esc(n.title)}</span>
+                    </div>
+                    <div class="dy-notice-foot">
+                      <span class="dy-notice-author">${esc(n.author)}${n.attach ? clipSvg : ''}</span>
+                      <span class="dy-notice-date">${esc(n.date)}</span>
+                    </div>
+                  </a>
+                `).join('')}
+              </div>
             </div>
           </section>
         </aside>
@@ -755,11 +839,34 @@
       return;
     }
 
+    if (e.target.closest('[data-action="toggleNavMore"]')) {
+      navMoreOpen = !navMoreOpen;
+      const wrap = document.querySelector('.dy-nav-more');
+      if (wrap) {
+        wrap.classList.toggle('is-open', navMoreOpen);
+        wrap.querySelector('[data-action="toggleNavMore"]')?.setAttribute('aria-expanded', String(navMoreOpen));
+      }
+      return;
+    } else if (navMoreOpen && !e.target.closest('.dy-nav-more-menu')) {
+      navMoreOpen = false;
+      const wrap = document.querySelector('.dy-nav-more');
+      if (wrap) {
+        wrap.classList.remove('is-open');
+        wrap.querySelector('[data-action="toggleNavMore"]')?.setAttribute('aria-expanded', 'false');
+      }
+    }
+
     const catBtn = e.target.closest('[data-shortcut-cat]');
     if (catBtn) {
       activeShortcutCat = catBtn.dataset.shortcutCat || 'all';
-      const wrap = document.querySelector('[data-shortcuts-wrap]');
-      if (wrap) wrap.innerHTML = shortcutsInnerHtml();
+      shortcutsExpanded = false;
+      refreshShortcutsView();
+      return;
+    }
+
+    if (e.target.closest('[data-action="toggleShortcutsExpand"]')) {
+      shortcutsExpanded = !shortcutsExpanded;
+      refreshShortcutsView();
       return;
     }
 
@@ -859,6 +966,12 @@
   });
 
   document.getElementById('app').addEventListener('input', (e) => {
+    const shortcutSearch = e.target.closest('[data-shortcut-search]');
+    if (shortcutSearch) {
+      shortcutKeyword = shortcutSearch.value;
+      refreshShortcutsView();
+      return;
+    }
     const search = e.target.closest('[data-manual-search]');
     if (!search) return;
     manualFilter.keyword = search.value;
