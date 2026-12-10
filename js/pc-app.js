@@ -502,8 +502,13 @@
       </div>`;
     }
     if (parts.length === 1) {
-      location.replace(defaultPath(key));
-      return '';
+      const target = defaultPath(key);
+      try {
+        history.replaceState(null, '', target);
+      } catch {
+        // 忽略受限环境下的 history 写入异常
+      }
+      parts = target.replace(/^#\/?/, '').split(/[/?]/).filter(Boolean);
     }
     const path = activePathFor(parts);
     const meta = pageMeta(sidebar, path);
@@ -838,6 +843,23 @@
   }
 
   document.getElementById('app').addEventListener('click', (e) => {
+    const hashLink = e.target.closest('a[href^="#/"]');
+    if (hashLink) {
+      e.preventDefault();
+      const targetHash = hashLink.getAttribute('href');
+      if (location.hash !== targetHash) {
+        try {
+          history.pushState(null, '', targetHash);
+        } catch {
+          location.hash = targetHash;
+        }
+      }
+      activeManualId = null;
+      isVideoPlaying = false;
+      render();
+      return;
+    }
+
     const hub = e.target.closest('[data-hub-link]');
     if (hub) {
       // 同页绝对路径跳转，避免预览器把 target=_blank 拦成 about:blank#blocked
@@ -964,11 +986,20 @@
     }
   });
 
-  window.addEventListener('hashchange', () => {
+  function onRouteChange() {
     activeManualId = null;
     isVideoPlaying = false;
     render();
-  });
-  if (!location.hash) location.replace('#/home');
-  else render();
+  }
+
+  window.addEventListener('hashchange', onRouteChange);
+  window.addEventListener('popstate', onRouteChange);
+  if (!location.hash) {
+    try {
+      history.replaceState(null, '', '#/home');
+    } catch {
+      // 忽略受限环境下的 history 写入异常
+    }
+  }
+  render();
 })();
