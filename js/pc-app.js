@@ -25,8 +25,10 @@
     (DY.MANUAL_MODULES || []).map(m => [m.key, m.label])
   );
 
+  let currentHash = location.hash || '#/home';
+
   function routeParts() {
-    const hash = location.hash.replace(/^#\/?/, '') || 'home';
+    const hash = (currentHash || location.hash || '#/home').replace(/^#\/?/, '') || 'home';
     return hash.split(/[/?]/).filter(Boolean);
   }
 
@@ -501,15 +503,6 @@
         <main class="dy-module-main">${pageModuleShell({ label: nav?.label || '栏目' })}</main>
       </div>`;
     }
-    if (parts.length === 1) {
-      const target = defaultPath(key);
-      try {
-        history.replaceState(null, '', target);
-      } catch {
-        // 忽略受限环境下的 history 写入异常
-      }
-      parts = target.replace(/^#\/?/, '').split(/[/?]/).filter(Boolean);
-    }
     const path = activePathFor(parts);
     const meta = pageMeta(sidebar, path);
     const view = PAGE_VIEWS[path];
@@ -847,11 +840,12 @@
     if (hashLink) {
       e.preventDefault();
       const targetHash = hashLink.getAttribute('href');
+      currentHash = targetHash;
       if (location.hash !== targetHash) {
         try {
           history.pushState(null, '', targetHash);
         } catch {
-          location.hash = targetHash;
+          // 忽略预览器对 hash pushState 的限制
         }
       }
       activeManualId = null;
@@ -987,6 +981,7 @@
   });
 
   function onRouteChange() {
+    currentHash = location.hash || '#/home';
     activeManualId = null;
     isVideoPlaying = false;
     render();
@@ -994,12 +989,5 @@
 
   window.addEventListener('hashchange', onRouteChange);
   window.addEventListener('popstate', onRouteChange);
-  if (!location.hash) {
-    try {
-      history.replaceState(null, '', '#/home');
-    } catch {
-      // 忽略受限环境下的 history 写入异常
-    }
-  }
   render();
 })();
