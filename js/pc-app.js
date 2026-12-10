@@ -105,7 +105,6 @@
 
   function shortcutsInnerHtml() {
     const cats = DY.SHORTCUT_CATEGORIES || [];
-    const currentCat = cats.find(c => c.key === activeShortcutCat) || cats[0];
     const items = activeShortcutCat === 'all'
       ? DY.PC_SHORTCUTS
       : DY.PC_SHORTCUTS.filter(item => item.category === activeShortcutCat);
@@ -123,32 +122,21 @@
       }).join('')}
     </div>`;
 
-    const descHtml = currentCat && currentCat.key !== 'all'
-      ? `<div class="dy-cat-desc">${esc(currentCat.desc)}</div>`
-      : '';
-
     const gridHtml = `<div class="dy-shortcuts">
-      ${items.map(item => {
-        const catTag = activeShortcutCat === 'all' && item.category
-          ? `<span class="dy-shortcut-tag is-${esc(item.category)}">${esc(CAT_LABEL_MAP[item.category] || '')}</span>`
-          : '';
-        return item.href ? `
-          <a class="dy-shortcut is-link" href="${esc(item.href)}" data-hub-link>
-            ${DY.iconDisc(item.icon, item.color)}
-            <strong>${esc(item.title)}</strong>
-            ${catTag}
-          </a>
-        ` : `
-          <div class="dy-shortcut" title="本期不可点">
-            ${DY.iconDisc(item.icon, item.color)}
-            <strong>${esc(item.title)}</strong>
-            ${catTag}
-          </div>
-        `;
-      }).join('')}
+      ${items.map(item => item.href ? `
+        <a class="dy-shortcut is-link" href="${esc(item.href)}" data-hub-link>
+          ${DY.iconDisc(item.icon, item.color)}
+          <strong>${esc(item.title)}</strong>
+        </a>
+      ` : `
+        <div class="dy-shortcut" title="本期不可点">
+          ${DY.iconDisc(item.icon, item.color)}
+          <strong>${esc(item.title)}</strong>
+        </div>
+      `).join('')}
     </div>`;
 
-    return `${tabsHtml}${descHtml}${gridHtml}`;
+    return `${tabsHtml}${gridHtml}`;
   }
 
   function pageHome() {
@@ -201,10 +189,7 @@
             <img src="assets/motto-banner.jpg" alt="${esc(DY.SCHOOL.motto)}：校训校风教风学风">
           </div>
           <section class="dy-card">
-            <div class="dy-card-head">
-              <span>常用入口</span>
-              <span class="dy-card-sub">按使用意图分类 · 共 ${DY.PC_SHORTCUTS.length} 项</span>
-            </div>
+            <div class="dy-card-head">常用入口</div>
             <div class="dy-card-body" data-shortcuts-wrap>
               ${shortcutsInnerHtml()}
             </div>
@@ -517,15 +502,13 @@
     const kw = manualFilter.keyword.trim().toLowerCase();
     return (DY.MANUALS || []).filter(item => {
       if (moduleKey !== 'all' && item.module !== moduleKey) return false;
-      if (manualFilter.role !== 'all' && !item.roles.includes(manualFilter.role)) return false;
+      if (manualFilter.role !== 'all' && item.role !== manualFilter.role) return false;
       if (manualFilter.format !== 'all' && item.format !== manualFilter.format) return false;
       if (kw) {
         const haystack = [
-          item.title,
-          item.summary,
           item.fileName,
+          item.roleLabel || '',
           MODULE_LABEL_MAP[item.module] || '',
-          ...item.roles.map(r => ROLE_LABEL_MAP[r] || ''),
         ].join(' ').toLowerCase();
         if (!haystack.includes(kw)) return false;
       }
@@ -535,64 +518,50 @@
 
   function manualListHtml(moduleKey) {
     const list = filterManuals(moduleKey);
-    const wordCount = list.filter(i => i.format === 'word').length;
-    const videoCount = list.filter(i => i.format === 'video').length;
-
-    const summaryBar = `<div class="dy-manual-result-bar">
-      <span>共找到 <strong>${list.length}</strong> 份操作手册（Word 文档 ${wordCount} 份 · 视频教程 ${videoCount} 个）</span>
-      ${(manualFilter.role !== 'all' || manualFilter.format !== 'all' || manualFilter.keyword.trim()) ? `
-        <button type="button" class="dy-link-btn" data-action="resetManualFilter">重置筛选</button>
-      ` : ''}
-    </div>`;
-
     if (!list.length) {
-      return `${summaryBar}
-      <div class="dy-manual-empty">
-        <p>当前筛选条件下暂无匹配的操作手册</p>
-        <button type="button" class="dy-btn dy-btn-ghost" data-action="resetManualFilter">查看全部手册</button>
+      return `<div class="dy-manual-empty">
+        <p>暂无匹配的操作手册</p>
+        <button type="button" class="dy-btn dy-btn-ghost" data-action="resetManualFilter">重置筛选</button>
       </div>`;
     }
 
-    return `${summaryBar}
-    <div class="dy-manual-list">
-      ${list.map(item => {
-        const isVideo = item.format === 'video';
-        const modLabel = MODULE_LABEL_MAP[item.module] || item.module;
-        const metaSpec = isVideo
-          ? `MP4 视频 · 时长 ${esc(item.duration)} · ${esc(item.size)}`
-          : `Word 文档 (.docx) · ${esc(item.pages)} · ${esc(item.size)}`;
-        return `<article class="dy-manual-item">
-          <div class="dy-manual-badge ${isVideo ? 'is-video' : 'is-word'}" aria-hidden="true">
-            <span class="dy-manual-badge-ico">${isVideo ? DY.ICONS.video : DY.ICONS.word}</span>
-            <span class="dy-manual-badge-ext">${isVideo ? 'MP4' : 'DOCX'}</span>
-          </div>
-          <div class="dy-manual-info">
-            <div class="dy-manual-title-row">
-              <h3>${esc(item.title)}</h3>
-              <span class="dy-manual-ver">${esc(item.version)}</span>
-            </div>
-            <p class="dy-manual-summary">${esc(item.summary)}</p>
-            <div class="dy-manual-tags">
-              <span class="dy-manual-mod">${esc(modLabel)}</span>
-              ${item.roles.map(r => `<span class="dy-role-chip is-role-${esc(r)}">${esc(ROLE_LABEL_MAP[r] || r)}</span>`).join('')}
-            </div>
-            <div class="dy-manual-meta">
-              <span>${metaSpec}</span>
-              <span>更新于 ${esc(item.updatedAt)}</span>
-            </div>
-          </div>
-          <div class="dy-manual-actions">
-            <button type="button" class="dy-btn ${isVideo ? 'dy-btn-video' : 'dy-btn-primary'}" data-preview-manual="${esc(item.id)}">
-              <span class="dy-btn-ico" aria-hidden="true">${isVideo ? DY.ICONS.play : DY.ICONS.eye}</span>
-              <span>${isVideo ? '在线观看' : '在线预览'}</span>
-            </button>
-            <button type="button" class="dy-btn dy-btn-ghost" data-download-manual="${esc(item.id)}">
-              <span class="dy-btn-ico" aria-hidden="true">${DY.ICONS.download}</span>
-              <span>${isVideo ? '下载视频' : '下载 Word'}</span>
-            </button>
-          </div>
-        </article>`;
-      }).join('')}
+    return `<div class="dy-table-wrap">
+      <table class="dy-table dy-table-list dy-manual-table">
+        <thead>
+          <tr>
+            <th class="is-left">名称</th>
+            <th style="width:110px">栏目</th>
+            <th style="width:120px">权限</th>
+            <th style="width:96px">大小</th>
+            <th style="width:116px">修改日期</th>
+            <th style="width:136px">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(item => {
+            const isVideo = item.format === 'video';
+            const modLabel = MODULE_LABEL_MAP[item.module] || item.module;
+            return `<tr>
+              <td class="is-left">
+                <div class="dy-manual-name-cell">
+                  <span class="dy-file-ico ${isVideo ? 'is-video' : 'is-word'}" aria-hidden="true">${isVideo ? DY.ICONS.video : DY.ICONS.word}</span>
+                  <button type="button" class="dy-manual-name-btn" data-preview-manual="${esc(item.id)}">${esc(item.fileName)}</button>
+                </div>
+              </td>
+              <td>${esc(modLabel)}</td>
+              <td><span class="dy-role-chip is-role-${esc(item.role)}">${esc(item.roleLabel || ROLE_LABEL_MAP[item.role] || '')}</span></td>
+              <td class="dy-manual-muted">${esc(item.size)}</td>
+              <td class="dy-manual-muted">${esc(item.updatedAt)}</td>
+              <td>
+                <div class="dy-manual-row-ops">
+                  <button type="button" class="dy-link-btn" data-preview-manual="${esc(item.id)}">${isVideo ? '播放' : '预览'}</button>
+                  <button type="button" class="dy-link-btn" data-download-manual="${esc(item.id)}">下载</button>
+                </div>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
     </div>`;
   }
 
@@ -601,118 +570,61 @@
     const item = (DY.MANUALS || []).find(m => m.id === activeManualId);
     if (!item) return '';
     const isVideo = item.format === 'video';
-    const modLabel = MODULE_LABEL_MAP[item.module] || item.module;
 
     if (isVideo) {
-      const chapters = item.chapters || [];
-      const curChap = chapters[activeChapterIdx] || chapters[0] || { time: '00:00', title: item.title };
-      return `<div class="dy-modal-mask" data-modal-mask role="dialog" aria-modal="true" aria-label="${esc(item.title)}">
+      return `<div class="dy-modal-mask" data-modal-mask role="dialog" aria-modal="true" aria-label="${esc(item.fileName)}">
         <div class="dy-modal dy-modal-video">
           <div class="dy-modal-head">
             <div class="dy-modal-title">
-              <span class="dy-modal-pill is-video">视频教程</span>
-              <strong>${esc(item.title)}</strong>
+              <span class="dy-modal-pill is-video">MP4</span>
+              <strong>${esc(item.fileName)}</strong>
             </div>
-            <button type="button" class="dy-modal-close" data-close-modal aria-label="关闭">×</button>
-          </div>
-          <div class="dy-modal-body dy-video-body">
-            <div class="dy-video-stage">
-              <div class="dy-video-screen">
-                <div class="dy-video-brand">
-                  <img src="assets/seal.svg" alt="${esc(DY.SCHOOL.short)}">
-                  <span>${esc(DY.SCHOOL.name)} · 操作演示视频</span>
-                </div>
-                <div class="dy-video-center">
-                  <button type="button" class="dy-video-play-btn ${isVideoPlaying ? 'is-playing' : ''}" data-toggle-play aria-label="${isVideoPlaying ? '暂停' : '播放'}">
-                    ${isVideoPlaying ? '❚❚' : DY.ICONS.play}
-                  </button>
-                  <div class="dy-video-chap-title">${esc(curChap.time)} · ${esc(curChap.title)}</div>
-                  <div class="dy-video-hint">${isVideoPlaying ? '正在模拟播放演示画面…' : '点击播放或选择下方章节快速跳转'}</div>
-                </div>
-                <div class="dy-video-bar">
-                  <button type="button" class="dy-video-ctrl" data-toggle-play>${isVideoPlaying ? '暂停' : '播放'}</button>
-                  <span class="dy-video-time">${esc(curChap.time)} / ${esc(item.duration)}</span>
-                  <div class="dy-video-progress"><span style="width:${Math.min(100, Math.round(((activeChapterIdx + 1) / Math.max(chapters.length, 1)) * 100))}%"></span></div>
-                  <span class="dy-video-speed">1.0x · 1080P</span>
-                </div>
-              </div>
-              <div class="dy-video-side">
-                <div class="dy-video-side-head">课程章节（${chapters.length}）</div>
-                <div class="dy-video-chapters">
-                  ${chapters.map((c, idx) => `
-                    <button type="button" class="dy-video-chap ${idx === activeChapterIdx ? 'is-active' : ''}" data-video-chap="${idx}">
-                      <span class="dy-chap-time">${esc(c.time)}</span>
-                      <span class="dy-chap-name">${esc(c.title)}</span>
-                    </button>
-                  `).join('')}
-                </div>
-                ${item.relatedWord ? `
-                  <div class="dy-video-related">
-                    <span>配套 Word 讲义</span>
-                    <button type="button" class="dy-btn dy-btn-ghost" data-download-file="${esc(item.relatedWord)}">
-                      <span class="dy-btn-ico" aria-hidden="true">${DY.ICONS.download}</span>
-                      <span>下载配套 Word</span>
-                    </button>
-                  </div>
-                ` : ''}
-              </div>
+            <div class="dy-modal-head-actions">
+              <button type="button" class="dy-btn dy-btn-ghost" data-download-manual="${esc(item.id)}">下载 (${esc(item.size)})</button>
+              <button type="button" class="dy-modal-close" data-close-modal aria-label="关闭">×</button>
             </div>
           </div>
-          <div class="dy-modal-foot">
-            <div class="dy-manual-tags">
-              <span class="dy-manual-mod">${esc(modLabel)}</span>
-              ${item.roles.map(r => `<span class="dy-role-chip is-role-${esc(r)}">${esc(ROLE_LABEL_MAP[r] || r)}</span>`).join('')}
+          <div class="dy-modal-body">
+            <div class="dy-video-screen dy-video-screen-simple">
+              <div class="dy-video-center">
+                <button type="button" class="dy-video-play-btn ${isVideoPlaying ? 'is-playing' : ''}" data-toggle-play aria-label="${isVideoPlaying ? '暂停' : '播放'}">
+                  ${isVideoPlaying ? '❚❚' : DY.ICONS.play}
+                </button>
+                <div class="dy-video-chap-title">${esc(item.fileName)}</div>
+              </div>
+              <div class="dy-video-bar">
+                <button type="button" class="dy-video-ctrl" data-toggle-play>${isVideoPlaying ? '暂停' : '播放'}</button>
+                <div class="dy-video-progress"><span style="width:${isVideoPlaying ? '38%' : '0%'}"></span></div>
+                <span class="dy-video-speed">${esc(item.size)}</span>
+              </div>
             </div>
-            <button type="button" class="dy-btn dy-btn-ghost" data-download-manual="${esc(item.id)}">下载视频 (${esc(item.size)})</button>
           </div>
         </div>
       </div>`;
     }
 
-    const outline = item.outline || [];
-    const steps = item.steps || [];
-    return `<div class="dy-modal-mask" data-modal-mask role="dialog" aria-modal="true" aria-label="${esc(item.title)}">
+    return `<div class="dy-modal-mask" data-modal-mask role="dialog" aria-modal="true" aria-label="${esc(item.fileName)}">
       <div class="dy-modal dy-modal-word">
         <div class="dy-modal-head">
           <div class="dy-modal-title">
-            <span class="dy-modal-pill is-word">Word 预览</span>
+            <span class="dy-modal-pill is-word">DOCX</span>
             <strong>${esc(item.fileName)}</strong>
-            <span class="dy-manual-ver">${esc(item.version)}</span>
           </div>
           <div class="dy-modal-head-actions">
-            <button type="button" class="dy-btn dy-btn-primary" data-download-manual="${esc(item.id)}">
-              <span class="dy-btn-ico" aria-hidden="true">${DY.ICONS.download}</span>
-              <span>下载 Word (${esc(item.size)})</span>
-            </button>
+            <button type="button" class="dy-btn dy-btn-primary" data-download-manual="${esc(item.id)}">下载 (${esc(item.size)})</button>
             <button type="button" class="dy-modal-close" data-close-modal aria-label="关闭">×</button>
           </div>
         </div>
-        <div class="dy-modal-body dy-word-body">
-          <aside class="dy-word-toc">
-            <div class="dy-word-toc-title">文档目录</div>
-            ${outline.map((sec, idx) => `
-              <button type="button" class="dy-word-toc-item ${idx === activeOutlineIdx ? 'is-active' : ''}" data-word-outline="${idx}">${esc(sec)}</button>
-            `).join('')}
-          </aside>
-          <div class="dy-word-paper">
+        <div class="dy-modal-body dy-word-simple-body">
+          <div class="dy-word-paper dy-word-paper-simple">
             <div class="dy-word-doc-header">
-              <span>${esc(DY.SCHOOL.name)} · 智慧校园操作手册</span>
-              <span>${esc(item.pages)} · 更新于 ${esc(item.updatedAt)}</span>
+              <span>${esc(item.fileName)}</span>
+              <span>${esc(item.updatedAt)} · ${esc(item.size)}</span>
             </div>
-            <h2>${esc(item.title)}</h2>
-            <div class="dy-word-meta-box">
-              <div><strong>所属栏目：</strong>${esc(modLabel)}</div>
-              <div><strong>适用权限：</strong>${item.roles.map(r => esc(ROLE_LABEL_MAP[r] || r)).join(' / ')}</div>
-              <div><strong>文档摘要：</strong>${esc(item.summary)}</div>
-            </div>
-            <div class="dy-word-section">
-              <h3>${esc(outline[activeOutlineIdx] || '操作流程说明')}</h3>
-              <ol class="dy-word-steps">
-                ${steps.map(st => `<li>${esc(st)}</li>`).join('')}
-              </ol>
-            </div>
-            <div class="dy-word-tip">
-              <strong>使用提示：</strong>当前为在线摘要预览（完整图文截图与字段说明请点击右上角「下载 Word」获取 <code>${esc(item.fileName)}</code>）。
+            <div class="dy-word-preview-placeholder">
+              <span class="dy-file-ico is-word is-lg" aria-hidden="true">${DY.ICONS.word}</span>
+              <strong>${esc(item.fileName)}</strong>
+              <span>接入真实文件地址后此处直接渲染 Word 在线预览</span>
             </div>
           </div>
         </div>
@@ -724,12 +636,9 @@
     const rawMod = parts[1] || 'all';
     const validMod = (DY.MANUAL_MODULES || []).some(m => m.key === rawMod) ? rawMod : 'all';
     const allManuals = DY.MANUALS || [];
-    const totalWord = allManuals.filter(m => m.format === 'word').length;
-    const totalVideo = allManuals.filter(m => m.format === 'video').length;
 
     const sidebar = `<aside class="dy-sidebar">
       <div class="dy-sidebar-inner">
-        <div class="dy-side-group-title">按业务栏目查看</div>
         ${(DY.MANUAL_MODULES || []).map(mod => {
           const count = mod.key === 'all'
             ? allManuals.length
@@ -746,37 +655,21 @@
     </aside>`;
 
     const content = `<div class="dy-module-panel dy-panel-pad dy-manual-page" data-manual-module="${esc(validMod)}">
-      <div class="dy-manual-banner">
-        <div>
-          <h1>操作手册中心</h1>
-          <p>按业务栏目与角色权限分类整理，以 Word (.docx) 图文手册为主，配套高频业务操作视频演示。</p>
-        </div>
-        <div class="dy-manual-stats">
-          <div><strong>${totalWord}</strong><span>Word 文档</span></div>
-          <div><strong>${totalVideo}</strong><span>操作视频</span></div>
-        </div>
-      </div>
-
       <div class="dy-manual-toolbar">
         <div class="dy-manual-search">
           <span class="dy-manual-search-ico" aria-hidden="true">${DY.ICONS.search}</span>
-          <input type="search" value="${esc(manualFilter.keyword)}" placeholder="搜索手册名称、功能模块或文件名…" aria-label="搜索操作手册" data-manual-search>
+          <input type="search" value="${esc(manualFilter.keyword)}" placeholder="搜索文件名" aria-label="搜索操作手册" data-manual-search>
         </div>
-        <div class="dy-format-tabs" role="group" aria-label="文档形式筛选">
-          <button type="button" class="${manualFilter.format === 'all' ? 'is-active' : ''}" data-manual-format="all">全部形式</button>
-          <button type="button" class="${manualFilter.format === 'word' ? 'is-active' : ''}" data-manual-format="word">Word 文档</button>
-          <button type="button" class="${manualFilter.format === 'video' ? 'is-active' : ''}" data-manual-format="video">视频教程</button>
+        <div class="dy-role-filter-inline" role="group" aria-label="权限筛选">
+          ${(DY.MANUAL_ROLES || []).map(role => `
+            <button type="button" class="dy-role-btn ${manualFilter.role === role.key ? 'is-active' : ''}" data-manual-role="${esc(role.key)}">${esc(role.label)}</button>
+          `).join('')}
         </div>
-      </div>
-
-      <div class="dy-role-filter" role="group" aria-label="按权限角色筛选">
-        <span class="dy-role-filter-label">
-          <span class="dy-role-filter-ico" aria-hidden="true">${DY.ICONS.shield}</span>
-          适用权限：
-        </span>
-        ${(DY.MANUAL_ROLES || []).map(role => `
-          <button type="button" class="dy-role-btn ${manualFilter.role === role.key ? 'is-active' : ''}" data-manual-role="${esc(role.key)}">${esc(role.label)}</button>
-        `).join('')}
+        <div class="dy-format-tabs" role="group" aria-label="类型筛选">
+          <button type="button" class="${manualFilter.format === 'all' ? 'is-active' : ''}" data-manual-format="all">全部</button>
+          <button type="button" class="${manualFilter.format === 'word' ? 'is-active' : ''}" data-manual-format="word">Word</button>
+          <button type="button" class="${manualFilter.format === 'video' ? 'is-active' : ''}" data-manual-format="video">视频</button>
+        </div>
       </div>
 
       <div data-manual-list-wrap>
